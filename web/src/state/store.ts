@@ -290,10 +290,6 @@ export const useStore = create<S>((set, get) => ({
 
 // ---- derived helpers ----
 export const userColor = (users: User[], login: string) => users.find((u) => u.login === login)?.color || '#a1a1aa';
-export const userName = (users: User[], login: string) => {
-  const u = users.find((x) => x.login === login);
-  return u ? u.login : login;
-};
 export const isOnCard = (me: User | null, c: Card) => !!me && c.people.includes(me.login);
 export const canDrive = (me: User | null, c: Card) => !!me && (me.role === 'owner' || c.people.includes(me.login));
 export const modelLabel = (models: ModelOption[], id: string) => models.find((m) => m.id === id)?.label || id.split('/').pop() || id;

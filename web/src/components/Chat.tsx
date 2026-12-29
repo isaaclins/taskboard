@@ -255,7 +255,6 @@ function Composer() {
 export function ChatPanel({ drawer }: { drawer?: boolean }) {
   const chat = useStore((s) => s.chat);
   const typing = useStore((s) => s.typing);
-  const users = useStore((s) => s.users);
   const me = useStore((s) => s.me);
   const mentionedAt = useStore((s) => s.mentionedAt);
   const set = useStore((s) => s.set);
@@ -282,7 +281,7 @@ export function ChatPanel({ drawer }: { drawer?: boolean }) {
           {botTyping && (
             <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="flex items-center gap-2.5 text-faint text-[12px]">
               {/* I: board agent shows a thinking orb while it writes */}
-              <ThinkingOrb state="composing" size={28} />
+              <ThinkingOrb size={28} />
               Board agent is writing…
             </motion.div>
           )}
@@ -290,7 +289,6 @@ export function ChatPanel({ drawer }: { drawer?: boolean }) {
       </div>
       {typers.length > 0 && <div className="px-5 pb-1 text-[11px] text-faint">{typers.join(', ')} {typers.length > 1 ? 'are' : 'is'} typing…</div>}
       <Composer />
-      {users.length === 0 && null}
     </aside>
   );
 }
