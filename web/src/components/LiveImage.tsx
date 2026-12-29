@@ -29,6 +29,7 @@ export function LiveImage({ cardId, fps, width, interactive, className, imgClass
   const conn = useRef<LiveConn | null>(null);
   const prev = useRef<string | null>(null);
   const box = useRef<HTMLDivElement>(null);
+  const size = useRef<{ w: number; h: number } | null>(null); // of the newest loaded frame; the <img> itself has none while it loads the next
   const metaRef = useRef(onMeta);
   metaRef.current = onMeta;
 
@@ -62,9 +63,17 @@ export function LiveImage({ cardId, fps, width, interactive, className, imgClass
 
   useEffect(() => { conn.current?.send({ type: 'fps', fps }); }, [fps]);
 
+  /**
+   * Where on the picture the pointer is (0..1), or null beside it. The box can be wider or taller than the picture,
+   * which then sits at the top, centred (object-contain object-top), with empty bars around it.
+   */
   const norm = (e: React.MouseEvent | React.WheelEvent) => {
-    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    return { x: Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), y: Math.min(1, Math.max(0, (e.clientY - r.top) / r.height)) };
+    if (!size.current) return null;
+    const r = e.currentTarget.getBoundingClientRect();
+    const scale = Math.min(r.width / size.current.w, r.height / size.current.h);
+    const w = size.current.w * scale, h = size.current.h * scale;
+    const x = (e.clientX - r.left - (r.width - w) / 2) / w, y = (e.clientY - r.top) / h;
+    return x >= 0 && x <= 1 && y >= 0 && y <= 1 ? { x, y } : null;
   };
   const send = (i: LiveInput) => conn.current?.send(i);
 
@@ -92,12 +101,12 @@ export function LiveImage({ cardId, fps, width, interactive, className, imgClass
       ref={box}
       tabIndex={interactive ? 0 : -1}
       className={cn('relative overflow-hidden bg-[#fafafa] outline-none', interactive && 'cursor-crosshair ring-2 ring-ink/80', className)}
-      onClick={interactive ? (e) => { const p = norm(e); send({ type: 'click', ...p }); if (showClicks) { const id = Date.now(); setClicks((c) => [...c, { id, ...p }]); setTimeout(() => setClicks((c) => c.filter((x) => x.id !== id)), 650); } } : undefined}
-      onMouseMove={interactive ? (e) => { const t = Date.now(); if (t - lastMove.current > 60) { lastMove.current = t; send({ type: 'move', ...norm(e) }); } } : undefined}
-      onWheel={interactive ? (e) => send({ type: 'scroll', ...norm(e), dy: e.deltaY }) : undefined}
+      onClick={interactive ? (e) => { const p = norm(e); if (!p) return; send({ type: 'click', ...p }); if (showClicks) { const id = Date.now(), r = e.currentTarget.getBoundingClientRect(); setClicks((c) => [...c, { id, x: e.clientX - r.left, y: e.clientY - r.top }]); setTimeout(() => setClicks((c) => c.filter((x) => x.id !== id)), 650); } } : undefined}
+      onMouseMove={interactive ? (e) => { const t = Date.now(), p = norm(e); if (p && t - lastMove.current > 60) { lastMove.current = t; send({ type: 'move', ...p }); } } : undefined}
+      onWheel={interactive ? (e) => { const p = norm(e); if (p) send({ type: 'scroll', ...p, dy: e.deltaY }); } : undefined}
     >
       {src ? (
-        <img src={src} alt="" draggable={false} className={cn('block w-full h-full object-cover object-top select-none pointer-events-none transition-opacity duration-150', imgClassName)} />
+        <img src={src} alt="" draggable={false} onLoad={(e) => { size.current = { w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight }; }} className={cn('block w-full h-full object-cover object-top select-none pointer-events-none transition-opacity duration-150', imgClassName)} />
       ) : (
         <div className="absolute inset-0 flex items-center justify-center text-faint text-[11px]">
           {status === 'open' ? 'waiting for the first picture…' : 'connecting…'}
@@ -106,7 +115,7 @@ export function LiveImage({ cardId, fps, width, interactive, className, imgClass
       <AnimatePresence>
         {clicks.map((c) => (
           <motion.span key={c.id} initial={{ scale: 0.4, opacity: 0.9 }} animate={{ scale: 2.2, opacity: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.6, ease: 'easeOut' }}
-            className="absolute size-6 -ml-3 -mt-3 rounded-full border-[3px] border-[#ef4444] pointer-events-none" style={{ left: `${c.x * 100}%`, top: `${c.y * 100}%` }} />
+            className="absolute size-6 -ml-3 -mt-3 rounded-full border-[3px] border-[#ef4444] pointer-events-none" style={{ left: c.x, top: c.y }} />
         ))}
       </AnimatePresence>
       {children}
