@@ -59,7 +59,7 @@ on :5180 in the same browser.
 
 `tests/` runs with `bun test`. `tests/api.test.ts` starts a real server on a free port with an empty data folder,
 so it is the place for anything that touches routes or permissions. Pure logic (like `server/protocol.ts`) gets its
-own small test file.
+own small test file. Tests of web components live in `web/tests/` and import `./dom.ts` first.
 
 ## Releases
 

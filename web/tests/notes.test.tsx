@@ -21,16 +21,19 @@ MotionGlobalConfig.skipAnimations = true;
 
 let root: Root;
 let saved: unknown[];
+let server: Promise<unknown>; // answers once this is done
 beforeEach(async () => {
   saved = [];
+  server = Promise.resolve();
   useStore.setState({
     me: { login: 'maya', name: 'Maya', color: '#f59e0b', role: 'owner', online: true },
     cards: { c1: card({}) }, openCardId: 'c1',
     transport: {
-      async request(method: string, _path: string, body: any) {
+      async request(method: string, path: string, body: any) {
         if (method !== 'PATCH') return [];
         saved.push(body);
-        return { ...useStore.getState().cards.c1, ...body };
+        await server;
+        return { ...useStore.getState().cards[path.split('/').pop()!], ...body };
       },
     } as any,
   });
@@ -72,6 +75,37 @@ test('what I type is saved once, and the field follows the card again afterwards
   expect(saved).toEqual([{ notes: 'mine' }]);
   await teammate({ notes: 'mine, and Theo' });
   expect(field().value).toBe('mine, and Theo');
+});
+
+test('typing something and taking it back saves nothing over a teammate', async () => {
+  field().focus();
+  await type(field(), 'old!');
+  await teammate({ notes: 'new from Theo' });
+  await type(field(), 'old');
+  field().blur();
+  await tick();
+  expect(saved).toEqual([]);
+  expect(field().value).toBe('new from Theo');
+});
+
+test('a slow save of one card leaves what I type on the next card alone', async () => {
+  let answer = () => {};
+  server = new Promise<void>((r) => { answer = r; });
+  field().focus();
+  await type(field(), 'done');
+  field().blur();
+  await tick();
+  useStore.setState((s) => ({ cards: { ...s.cards, c2: card({ id: 'c2', notes: 'second' }) }, openCardId: 'c2' }));
+  await new Promise((r) => setTimeout(r, 100));
+  field().focus();
+  await type(field(), 'done');
+  answer();
+  await tick();
+  expect(field().value).toBe('done');
+  field().blur();
+  await tick();
+  expect(saved).toEqual([{ notes: 'done' }, { notes: 'done' }]);
+  expect(useStore.getState().cards.c2.notes).toBe('done');
 });
 
 for (const [what, open, key] of [['title', 'h2', 'title'], ['task', '.whitespace-pre-wrap', 'task']] as const) {
