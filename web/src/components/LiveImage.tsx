@@ -62,9 +62,18 @@ export function LiveImage({ cardId, fps, width, interactive, className, imgClass
 
   useEffect(() => { conn.current?.send({ type: 'fps', fps }); }, [fps]);
 
+  /**
+   * Where on the picture the pointer is (0..1), or null beside it. The box can be wider or taller than the picture,
+   * which then sits at the top, centred (object-contain object-top), with empty bars around it.
+   */
   const norm = (e: React.MouseEvent | React.WheelEvent) => {
-    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    return { x: Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), y: Math.min(1, Math.max(0, (e.clientY - r.top) / r.height)) };
+    const img = box.current?.querySelector('img');
+    if (!img?.naturalWidth) return null;
+    const r = img.getBoundingClientRect();
+    const scale = Math.min(r.width / img.naturalWidth, r.height / img.naturalHeight);
+    const w = img.naturalWidth * scale, h = img.naturalHeight * scale;
+    const x = (e.clientX - r.left - (r.width - w) / 2) / w, y = (e.clientY - r.top) / h;
+    return x >= 0 && x <= 1 && y >= 0 && y <= 1 ? { x, y } : null;
   };
   const send = (i: LiveInput) => conn.current?.send(i);
 
@@ -92,9 +101,9 @@ export function LiveImage({ cardId, fps, width, interactive, className, imgClass
       ref={box}
       tabIndex={interactive ? 0 : -1}
       className={cn('relative overflow-hidden bg-[#fafafa] outline-none', interactive && 'cursor-crosshair ring-2 ring-ink/80', className)}
-      onClick={interactive ? (e) => { const p = norm(e); send({ type: 'click', ...p }); if (showClicks) { const id = Date.now(); setClicks((c) => [...c, { id, ...p }]); setTimeout(() => setClicks((c) => c.filter((x) => x.id !== id)), 650); } } : undefined}
-      onMouseMove={interactive ? (e) => { const t = Date.now(); if (t - lastMove.current > 60) { lastMove.current = t; send({ type: 'move', ...norm(e) }); } } : undefined}
-      onWheel={interactive ? (e) => send({ type: 'scroll', ...norm(e), dy: e.deltaY }) : undefined}
+      onClick={interactive ? (e) => { const p = norm(e); if (!p) return; send({ type: 'click', ...p }); if (showClicks) { const id = Date.now(), r = e.currentTarget.getBoundingClientRect(); setClicks((c) => [...c, { id, x: e.clientX - r.left, y: e.clientY - r.top }]); setTimeout(() => setClicks((c) => c.filter((x) => x.id !== id)), 650); } } : undefined}
+      onMouseMove={interactive ? (e) => { const t = Date.now(), p = norm(e); if (p && t - lastMove.current > 60) { lastMove.current = t; send({ type: 'move', ...p }); } } : undefined}
+      onWheel={interactive ? (e) => { const p = norm(e); if (p) send({ type: 'scroll', ...p, dy: e.deltaY }); } : undefined}
     >
       {src ? (
         <img src={src} alt="" draggable={false} className={cn('block w-full h-full object-cover object-top select-none pointer-events-none transition-opacity duration-150', imgClassName)} />
@@ -106,7 +115,7 @@ export function LiveImage({ cardId, fps, width, interactive, className, imgClass
       <AnimatePresence>
         {clicks.map((c) => (
           <motion.span key={c.id} initial={{ scale: 0.4, opacity: 0.9 }} animate={{ scale: 2.2, opacity: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.6, ease: 'easeOut' }}
-            className="absolute size-6 -ml-3 -mt-3 rounded-full border-[3px] border-[#ef4444] pointer-events-none" style={{ left: `${c.x * 100}%`, top: `${c.y * 100}%` }} />
+            className="absolute size-6 -ml-3 -mt-3 rounded-full border-[3px] border-[#ef4444] pointer-events-none" style={{ left: c.x, top: c.y }} />
         ))}
       </AnimatePresence>
       {children}
