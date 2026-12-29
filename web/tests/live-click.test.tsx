@@ -17,6 +17,7 @@ const pictureWidth = 764 * 1.6, bar = (1448 - pictureWidth) / 2;
 let root: Root;
 let sent: any[];
 const tick = () => new Promise((r) => setTimeout(r, 30));
+const setSize = (w: number, h: number) => Object.defineProperties(document.querySelector('img')!, { naturalWidth: { value: w, configurable: true }, naturalHeight: { value: h, configurable: true } });
 const open = async (box: typeof wide) => {
   sent = [];
   useStore.setState({ transport: { live: (_c: string, _f: number, _w: number, h: any) => { h.onFrame(new Blob(['x'])); return { send: (i: any) => sent.push(i), close() {} }; } } as any });
@@ -24,8 +25,9 @@ const open = async (box: typeof wide) => {
   root.render(<LiveImage cardId="c1" fps={15} width={1280} interactive imgClassName="object-contain" />);
   await tick();
   const img = document.querySelector('img')!;
-  Object.defineProperties(img, { naturalWidth: { value: 1280 }, naturalHeight: { value: 800 } });
-  for (const el of [img, img.parentElement!]) el.getBoundingClientRect = () => box as DOMRect;
+  setSize(1280, 800);
+  img.dispatchEvent(new Event('load'));
+  img.parentElement!.getBoundingClientRect = () => box as DOMRect;
   sent.length = 0;
 };
 const at = (type: string, x: number, y: number) => {
@@ -56,4 +58,10 @@ test('a box taller than the picture: the picture sits at the top', async () => {
   await open({ left: 0, top: 0, width: 800, height: 900 });
   expect(at('click', 400, 250)).toMatchObject({ type: 'click', x: 0.5, y: 0.5 });
   expect(at('click', 400, 700).y).toBe(0.5); // below the picture: nothing new is sent
+});
+
+test('a click while the next frame is still loading is not lost', async () => {
+  await open(wide);
+  setSize(0, 0);
+  expect(at('click', wide.left + wide.width / 2, wide.top + 382)).toMatchObject({ type: 'click', x: 0.5, y: 0.5 });
 });

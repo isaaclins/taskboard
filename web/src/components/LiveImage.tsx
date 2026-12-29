@@ -29,6 +29,7 @@ export function LiveImage({ cardId, fps, width, interactive, className, imgClass
   const conn = useRef<LiveConn | null>(null);
   const prev = useRef<string | null>(null);
   const box = useRef<HTMLDivElement>(null);
+  const size = useRef<{ w: number; h: number } | null>(null); // of the newest loaded frame; the <img> itself has none while it loads the next
   const metaRef = useRef(onMeta);
   metaRef.current = onMeta;
 
@@ -67,11 +68,10 @@ export function LiveImage({ cardId, fps, width, interactive, className, imgClass
    * which then sits at the top, centred (object-contain object-top), with empty bars around it.
    */
   const norm = (e: React.MouseEvent | React.WheelEvent) => {
-    const img = box.current?.querySelector('img');
-    if (!img?.naturalWidth) return null;
-    const r = img.getBoundingClientRect();
-    const scale = Math.min(r.width / img.naturalWidth, r.height / img.naturalHeight);
-    const w = img.naturalWidth * scale, h = img.naturalHeight * scale;
+    if (!size.current) return null;
+    const r = e.currentTarget.getBoundingClientRect();
+    const scale = Math.min(r.width / size.current.w, r.height / size.current.h);
+    const w = size.current.w * scale, h = size.current.h * scale;
     const x = (e.clientX - r.left - (r.width - w) / 2) / w, y = (e.clientY - r.top) / h;
     return x >= 0 && x <= 1 && y >= 0 && y <= 1 ? { x, y } : null;
   };
@@ -106,7 +106,7 @@ export function LiveImage({ cardId, fps, width, interactive, className, imgClass
       onWheel={interactive ? (e) => { const p = norm(e); if (p) send({ type: 'scroll', ...p, dy: e.deltaY }); } : undefined}
     >
       {src ? (
-        <img src={src} alt="" draggable={false} className={cn('block w-full h-full object-cover object-top select-none pointer-events-none transition-opacity duration-150', imgClassName)} />
+        <img src={src} alt="" draggable={false} onLoad={(e) => { size.current = { w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight }; }} className={cn('block w-full h-full object-cover object-top select-none pointer-events-none transition-opacity duration-150', imgClassName)} />
       ) : (
         <div className="absolute inset-0 flex items-center justify-center text-faint text-[11px]">
           {status === 'open' ? 'waiting for the first picture…' : 'connecting…'}
