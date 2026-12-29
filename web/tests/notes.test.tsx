@@ -23,10 +23,12 @@ let root: Root;
 let saved: unknown[];
 let server: Promise<unknown>; // answers once this is done
 let offline = false;
+let held: ((ok: boolean) => void)[] | null; // when set, each save waits here for its answer
 beforeEach(async () => {
   saved = [];
   server = Promise.resolve();
   offline = false;
+  held = null;
   useStore.setState({
     me: { login: 'maya', name: 'Maya', color: '#f59e0b', role: 'owner', online: true },
     cards: { c1: card({}) }, openCardId: 'c1',
@@ -35,6 +37,7 @@ beforeEach(async () => {
         if (method !== 'PATCH') return [];
         saved.push(body);
         await server;
+        if (held && !(await new Promise<boolean>((r) => held!.push(r)))) throw new Error('offline');
         if (offline) throw new Error('offline');
         return { ...useStore.getState().cards[path.split('/').pop()!], ...body };
       },
@@ -140,6 +143,55 @@ test('a failed save keeps my text, and leaving the field again saves it', async 
   await clickInAndOut();
   expect(saved).toEqual([{ notes: 'mine' }, { notes: 'mine' }]);
   expect(useStore.getState().cards.c1.notes).toBe('mine');
+});
+
+const write = async (text: string) => { field().focus(); await type(field(), text); field().blur(); await tick(); };
+const answer = async (i: number, ok: boolean) => { held![i](ok); await tick(); };
+
+test('the first save fails, the second goes through: the field follows the card again', async () => {
+  held = [];
+  await write('one');
+  await write('two');
+  await answer(0, false);
+  await answer(1, true);
+  await teammate({ notes: 'new from Theo' });
+  await clickInAndOut();
+  expect(saved).toEqual([{ notes: 'one' }, { notes: 'two' }]);
+  expect(field().value).toBe('new from Theo');
+});
+
+test('typing on and taking it back while a save runs keeps my text if that save fails', async () => {
+  held = [];
+  await write('mine');
+  field().focus();
+  await type(field(), 'mine!');
+  await type(field(), 'mine');
+  field().blur();
+  await tick();
+  for (let i = 0; i < held.length; i++) await answer(i, false);
+  expect(field().value).toBe('mine');
+  held = null;
+  await clickInAndOut();
+  expect(useStore.getState().cards.c1.notes).toBe('mine');
+});
+
+test('going back to the old text and leaving before the first save is done ends on the old text', async () => {
+  held = [];
+  await write('mine');
+  await write('old');
+  await answer(0, true);
+  await answer(1, true);
+  expect(saved).toEqual([{ notes: 'mine' }, { notes: 'old' }]);
+  expect(field().value).toBe('old');
+});
+
+test('leaving the field twice during one save sends it once', async () => {
+  held = [];
+  await write('mine');
+  await clickInAndOut();
+  await answer(0, true);
+  expect(saved).toEqual([{ notes: 'mine' }]);
+  expect(field().value).toBe('mine');
 });
 
 for (const [what, open, key] of [['title', 'h2', 'title'], ['task', '.whitespace-pre-wrap', 'task']] as const) {

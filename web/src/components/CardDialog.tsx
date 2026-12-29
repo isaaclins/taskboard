@@ -267,9 +267,11 @@ export function CardDialog() {
   const st = useStore();
   const [shot, setShot] = useState<number | null>(null);
   const [dying, setDying] = useState(false);
-  // What I typed, and the text it started from (once it is on its way to the server: the text I sent).
+  // What I typed (n counts every edit) and the text it started from.
   // null while I haven't touched the field: then it shows the card's notes, live.
-  const [draft, setDraft] = useState<{ id: string; text: string; from: string; saving?: boolean } | null>(null);
+  const [draft, setDraft] = useState<{ id: string; n: number; text: string; from: string } | null>(null);
+  const edits = useRef(0);
+  const sending = useRef<{ id: string; n: number }[]>([]); // drafts on their way to the server
   // The text as it was when I opened it for editing, null while closed. Leaving it unchanged saves nothing.
   const [editTitle, setEditTitle] = useState<string | null>(null);
   const [editTask, setEditTask] = useState<string | null>(null);
@@ -286,15 +288,17 @@ export function CardDialog() {
   }, [openCardId, shot, st.liveCardId, st.searchOpen]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const saveNotes = async () => {
-    if (!card || !draft || draft.saving) return;
-    if (draft.text === draft.from) return setDraft(null);
-    const sent = { ...draft, from: draft.text, saving: true };
-    setDraft(sent);
+    if (!card || !draft || sending.current.some((x) => x.n === draft.n)) return;
+    // Nothing changed. While an earlier save is still running I can't know that, so then it is sent anyway.
+    if (draft.text === draft.from && !sending.current.some((x) => x.id === card.id)) return setDraft(null);
+    sending.current.push(draft);
     try {
-      await st.patchCard(card.id, { notes: sent.text });
-      setDraft((d) => (d === sent ? null : d)); // keep it if I typed on, here or on another card, while it was saving
-    } catch { // the error is already on screen: keep my text, so leaving the field again tries again
-      setDraft((d) => (d?.id === sent.id ? { ...d, from: draft.from, saving: false } : d));
+      await st.patchCard(card.id, { notes: draft.text });
+      // Saved. If I typed on in the meantime, that stays, and now starts from what was saved.
+      setDraft((d) => (d?.n === draft.n ? null : d?.id === draft.id ? { ...d, from: draft.text } : d));
+    } catch { // the error is already on screen; my text stays, so leaving the field again tries again
+    } finally {
+      sending.current = sending.current.filter((x) => x !== draft);
     }
   };
 
@@ -377,7 +381,7 @@ export function CardDialog() {
                     </div>
                     <div className="flex flex-col gap-1.5">
                       <Label>Notes</Label>
-                      <textarea value={draft?.text ?? card.notes} onChange={(e) => { const text = e.target.value; setDraft((d) => ({ id: card.id, text, from: d?.from ?? card.notes })); }} onBlur={saveNotes} rows={2}
+                      <textarea value={draft?.text ?? card.notes} onChange={(e) => { const text = e.target.value; const n = ++edits.current; setDraft((d) => ({ id: card.id, n, text, from: d?.from ?? card.notes })); }} onBlur={saveNotes} rows={2}
                         placeholder="Anything the team should know…" className="border border-line rounded-[12px] px-3 py-2 outline-none resize-y focus:border-[#a1a1aa] placeholder:text-faint" />
                     </div>
                   </div>
