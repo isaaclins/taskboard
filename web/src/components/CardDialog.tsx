@@ -267,9 +267,9 @@ export function CardDialog() {
   const st = useStore();
   const [shot, setShot] = useState<number | null>(null);
   const [dying, setDying] = useState(false);
-  // What I typed and haven't saved yet, and the notes it started from. null while I haven't touched the field: then it
-  // shows the card's notes, live.
-  const [draft, setDraft] = useState<{ text: string; from: string } | null>(null);
+  // What I typed, and the text it started from (once it is on its way to the server: the text I sent).
+  // null while I haven't touched the field: then it shows the card's notes, live.
+  const [draft, setDraft] = useState<{ id: string; text: string; from: string; saving?: boolean } | null>(null);
   // The text as it was when I opened it for editing, null while closed. Leaving it unchanged saves nothing.
   const [editTitle, setEditTitle] = useState<string | null>(null);
   const [editTask, setEditTask] = useState<string | null>(null);
@@ -286,9 +286,16 @@ export function CardDialog() {
   }, [openCardId, shot, st.liveCardId, st.searchOpen]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const saveNotes = async () => {
-    if (!card || !draft) return;
-    if (draft.text !== draft.from) await st.patchCard(card.id, { notes: draft.text });
-    setDraft((d) => (d === draft ? null : d)); // keep it if I typed on, here or on another card, while it was saving
+    if (!card || !draft || draft.saving) return;
+    if (draft.text === draft.from) return setDraft(null);
+    const sent = { ...draft, from: draft.text, saving: true };
+    setDraft(sent);
+    try {
+      await st.patchCard(card.id, { notes: sent.text });
+      setDraft((d) => (d === sent ? null : d)); // keep it if I typed on, here or on another card, while it was saving
+    } catch { // the error is already on screen: keep my text, so leaving the field again tries again
+      setDraft((d) => (d?.id === sent.id ? { ...d, from: draft.from, saving: false } : d));
+    }
   };
 
   const onDelete = async () => {
@@ -370,7 +377,7 @@ export function CardDialog() {
                     </div>
                     <div className="flex flex-col gap-1.5">
                       <Label>Notes</Label>
-                      <textarea value={draft?.text ?? card.notes} onChange={(e) => { const text = e.target.value; setDraft((d) => ({ text, from: d?.from ?? card.notes })); }} onBlur={() => saveNotes().catch(() => {})} rows={2}
+                      <textarea value={draft?.text ?? card.notes} onChange={(e) => { const text = e.target.value; setDraft((d) => ({ id: card.id, text, from: d?.from ?? card.notes })); }} onBlur={saveNotes} rows={2}
                         placeholder="Anything the team should know…" className="border border-line rounded-[12px] px-3 py-2 outline-none resize-y focus:border-[#a1a1aa] placeholder:text-faint" />
                     </div>
                   </div>

@@ -22,9 +22,11 @@ MotionGlobalConfig.skipAnimations = true;
 let root: Root;
 let saved: unknown[];
 let server: Promise<unknown>; // answers once this is done
+let offline = false;
 beforeEach(async () => {
   saved = [];
   server = Promise.resolve();
+  offline = false;
   useStore.setState({
     me: { login: 'maya', name: 'Maya', color: '#f59e0b', role: 'owner', online: true },
     cards: { c1: card({}) }, openCardId: 'c1',
@@ -33,6 +35,7 @@ beforeEach(async () => {
         if (method !== 'PATCH') return [];
         saved.push(body);
         await server;
+        if (offline) throw new Error('offline');
         return { ...useStore.getState().cards[path.split('/').pop()!], ...body };
       },
     } as any,
@@ -106,6 +109,37 @@ test('a slow save of one card leaves what I type on the next card alone', async 
   await tick();
   expect(saved).toEqual([{ notes: 'done' }, { notes: 'done' }]);
   expect(useStore.getState().cards.c2.notes).toBe('done');
+});
+
+test('going back to the old text while my first edit is still saving is saved too', async () => {
+  let answer = () => {};
+  server = new Promise<void>((r) => { answer = r; });
+  field().focus();
+  await type(field(), 'mine');
+  field().blur();
+  await tick();
+  field().focus();
+  await type(field(), 'old');
+  answer();
+  await tick();
+  expect(field().value).toBe('old');
+  field().blur();
+  await tick();
+  expect(saved).toEqual([{ notes: 'mine' }, { notes: 'old' }]);
+  expect(field().value).toBe('old');
+});
+
+test('a failed save keeps my text, and leaving the field again saves it', async () => {
+  offline = true;
+  field().focus();
+  await type(field(), 'mine');
+  field().blur();
+  await tick();
+  expect(field().value).toBe('mine');
+  offline = false;
+  await clickInAndOut();
+  expect(saved).toEqual([{ notes: 'mine' }, { notes: 'mine' }]);
+  expect(useStore.getState().cards.c1.notes).toBe('mine');
 });
 
 for (const [what, open, key] of [['title', 'h2', 'title'], ['task', '.whitespace-pre-wrap', 'task']] as const) {
