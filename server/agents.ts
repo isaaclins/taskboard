@@ -1,6 +1,6 @@
 // One Aside agent session per card: start, follow its steps, stop, take over, hand back.
 import type { Card } from '../shared/types.ts';
-import { asideArgv, asideCli, closeTab, openCardTab, sessionStatus, tabUrl, transcript, type TMsg } from './aside.ts';
+import { asideArgv, asideCli, closeTab, openCardTab, READ_AT_ONCE, sessionStatus, tabUrl, transcript, type TMsg } from './aside.ts';
 import { addStep, getCard, nextPosition, putCard, setStepExtra, updateCard, upsertAnswer } from './store.ts';
 import { announceAnswer, announceDone, announceHelp } from './board-agent.ts';
 import type { Answer } from '../shared/types.ts';
@@ -148,13 +148,16 @@ class Runner {
     if (!this.sessionId || this.polling) return;
     this.polling = true;
     try {
-      const msgs = await transcript(this.sessionId, this.seen);
-      for (const m of msgs) this.ingest(m);
-      if (msgs.length) {
-        this.seen = msgs[msgs.length - 1].i + 1;
-        this.lastActivity = Date.now();
-        updateCard(this.cardId, c => { if (c.agent) (c.agent as any).seen = this.seen; });
-      }
+      let msgs: TMsg[];
+      do { // to the end, so a turn is never judged by a message in the middle
+        msgs = await transcript(this.sessionId, this.seen);
+        for (const m of msgs) this.ingest(m);
+        if (msgs.length) {
+          this.seen = msgs[msgs.length - 1].i + 1;
+          this.lastActivity = Date.now();
+          updateCard(this.cardId, c => { if (c.agent) (c.agent as any).seen = this.seen; });
+        }
+      } while (msgs.length === READ_AT_ONCE);
       if (!final && (!this.proc || ++this.polls % 3 === 0)) {
         // Aside's own view of the session. `aside exec` hangs forever once its session is interrupted
         // (or after a server restart there is no process at all): a session that is no longer running ends the turn.

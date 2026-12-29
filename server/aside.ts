@@ -144,10 +144,12 @@ export async function tabUrl(targetId: string): Promise<string | null> {
 
 export interface TMsg { i: number; role: string; at: number; items: { type: string; name?: string; title?: string; code?: string; text?: string }[]; result?: string; event?: string }
 
-/** Transcript messages of a session from index `from`, trimmed for size. */
+export const READ_AT_ONCE = 1000;
+
+/** Transcript messages of a session from index `from` (at most READ_AT_ONCE of them), trimmed for size. */
 export async function transcript(sessionId: string, from: number): Promise<TMsg[]> {
   return controlMcp().json<TMsg[]>(`{
-    const ms = await aside.sessions.messages(${js(sessionId)}, { limit: 1000, order: 'asc' });
+    const ms = await aside.sessions.messages(${js(sessionId)}, { limit: ${from + READ_AT_ONCE}, order: 'asc' }); // the limit counts from the start
     const out = ms.slice(${from}).map((m, k) => {
       const c = typeof m.content === 'string' ? [{ type: 'text', text: m.content }] : (m.content || []);
       return {
