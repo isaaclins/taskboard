@@ -267,20 +267,28 @@ export function CardDialog() {
   const st = useStore();
   const [shot, setShot] = useState<number | null>(null);
   const [dying, setDying] = useState(false);
-  const [notes, setNotes] = useState('');
-  const [editTitle, setEditTitle] = useState(false);
-  const [editTask, setEditTask] = useState(false);
+  // What I typed and haven't saved yet, null while I haven't touched the field: then it shows the card's notes, live.
+  const [notes, setNotes] = useState<string | null>(null);
+  // The text as it was when I opened it for editing, null while closed. Leaving it unchanged saves nothing.
+  const [editTitle, setEditTitle] = useState<string | null>(null);
+  const [editTask, setEditTask] = useState<string | null>(null);
   const controls = useAnimationControls();
   const owner = me?.role === 'owner';
   const close = () => st.set({ openCardId: null, openStepId: null });
 
-  useEffect(() => { setNotes(card?.notes || ''); setDying(false); setEditTitle(false); setEditTask(false); }, [openCardId]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setNotes(null); setDying(false); setEditTitle(null); setEditTask(null); }, [openCardId]);
   useEffect(() => {
     if (!openCardId) return;
     const h = (e: KeyboardEvent) => { if (e.key === 'Escape' && shot === null && !st.liveCardId && !st.searchOpen) close(); };
     window.addEventListener('keydown', h);
     return () => window.removeEventListener('keydown', h);
   }, [openCardId, shot, st.liveCardId, st.searchOpen]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const saveNotes = async () => {
+    if (!card || notes === null) return;
+    if (notes !== card.notes) await st.patchCard(card.id, { notes });
+    setNotes((n) => (n === notes ? null : n)); // unless I typed on while it was saving
+  };
 
   const onDelete = async () => {
     if (!card) return;
@@ -305,11 +313,11 @@ export function CardDialog() {
           >
             <motion.div animate={controls} className="flex flex-col min-h-0 h-full">
               <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.08 }} className="flex items-center gap-2.5 px-5 sm:px-7 pt-5 sm:pt-6 pb-3">
-                {editTitle && owner ? (
-                  <input autoFocus defaultValue={card.title} onBlur={(e) => { setEditTitle(false); if (e.target.value.trim() && e.target.value !== card.title) st.patchCard(card.id, { title: e.target.value.trim() }); }}
+                {editTitle !== null && owner ? (
+                  <input autoFocus defaultValue={editTitle} onBlur={(e) => { setEditTitle(null); if (e.target.value.trim() && e.target.value !== editTitle) st.patchCard(card.id, { title: e.target.value.trim() }); }}
                     onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} className="text-[24px] font-bold tracking-[-.5px] outline-none border-b border-line min-w-0 flex-1" />
                 ) : (
-                  <h2 onDoubleClick={() => owner && setEditTitle(true)} className="text-[20px] sm:text-[24px] font-bold tracking-[-.5px] m-0 truncate" title={owner ? 'Double-click to rename' : undefined}>{card.title}</h2>
+                  <h2 onDoubleClick={() => owner && setEditTitle(card.title)} className="text-[20px] sm:text-[24px] font-bold tracking-[-.5px] m-0 truncate" title={owner ? 'Double-click to rename' : undefined}>{card.title}</h2>
                 )}
                 <Pill tone={tone as any} size="sm">{card.column === 'working' && card.agent?.state === 'running' && <Dot pulse />}{colLabel}</Pill>
                 <div className="flex-1" />
@@ -335,11 +343,11 @@ export function CardDialog() {
                     )}
                     <div className="flex flex-col gap-1.5">
                       <Label>The task</Label>
-                      {editTask && owner ? (
-                        <textarea autoFocus defaultValue={card.task} rows={6} onBlur={(e) => { setEditTask(false); if (e.target.value !== card.task) st.patchCard(card.id, { task: e.target.value }); }}
+                      {editTask !== null && owner ? (
+                        <textarea autoFocus defaultValue={editTask} rows={6} onBlur={(e) => { setEditTask(null); if (e.target.value !== editTask) st.patchCard(card.id, { task: e.target.value }); }}
                           className="bg-surface rounded-[16px] px-3.5 py-3 outline-none resize-y" />
                       ) : (
-                        <div onDoubleClick={() => owner && setEditTask(true)} className="bg-surface rounded-[16px] px-3.5 py-3 whitespace-pre-wrap">{card.task || <span className="text-faint">No instructions read yet.</span>}</div>
+                        <div onDoubleClick={() => owner && setEditTask(card.task)} className="bg-surface rounded-[16px] px-3.5 py-3 whitespace-pre-wrap">{card.task || <span className="text-faint">No instructions read yet.</span>}</div>
                       )}
                     </div>
                     {card.link && (
@@ -361,7 +369,7 @@ export function CardDialog() {
                     </div>
                     <div className="flex flex-col gap-1.5">
                       <Label>Notes</Label>
-                      <textarea value={notes} onChange={(e) => setNotes(e.target.value)} onBlur={() => notes !== card.notes && st.patchCard(card.id, { notes })} rows={2}
+                      <textarea value={notes ?? card.notes} onChange={(e) => setNotes(e.target.value)} onBlur={() => saveNotes().catch(() => {})} rows={2}
                         placeholder="Anything the team should know…" className="border border-line rounded-[12px] px-3 py-2 outline-none resize-y focus:border-[#a1a1aa] placeholder:text-faint" />
                     </div>
                   </div>
