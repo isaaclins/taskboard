@@ -12,15 +12,6 @@ import type { Transition } from "framer-motion";
  */
 
 export const motionTransitions = {
-  // Gentle fluid transitions (for tabs, smooth accordion, dialog fades)
-  // ~400ms to settle, near-critical damping — no overshoot, no oscillation.
-  springGentle: {
-    type: "spring",
-    stiffness: 170,
-    damping: 26,
-    mass: 0.9,
-  } as Transition,
-
   // Smooth standard motion
   // Slightly underdamped (~0.85) for the slightest organic feel on cards.
   springSmooth: {
@@ -55,15 +46,6 @@ export const motionTransitions = {
     stiffness: 320,
     damping: 24,
     mass: 0.7,
-  } as Transition,
-
-  // Soft spring for natural-feeling follow / smoothing
-  // (used as a default in useSpring when the caller didn't specify)
-  springSoft: {
-    type: "spring",
-    stiffness: 150,
-    damping: 22,
-    mass: 0.9,
   } as Transition,
 
   // Subtle ease for standard property transitions (color, opacity)

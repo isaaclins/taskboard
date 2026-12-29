@@ -13,7 +13,6 @@ interface Props {
   className?: string;
   imgClassName?: string;
   onMeta?: (m: LiveMeta) => void;
-  showClicks?: boolean;
   children?: React.ReactNode;
 }
 
@@ -21,7 +20,7 @@ interface Props {
  * Live picture of an agent's browser tab (animation L: soft cross-fade between frames, click ripple).
  * Frames arrive as JPEG blobs over ws/live; we swap object URLs and revoke the old one.
  */
-export function LiveImage({ cardId, fps, width, interactive, className, imgClassName, onMeta, showClicks = true, children }: Props) {
+export function LiveImage({ cardId, fps, width, interactive, className, imgClassName, onMeta, children }: Props) {
   const transport = useStore((s) => s.transport);
   const [src, setSrc] = useState<string | null>(null);
   const [status, setStatus] = useState<'open' | 'closed'>('closed');
@@ -101,7 +100,7 @@ export function LiveImage({ cardId, fps, width, interactive, className, imgClass
       ref={box}
       tabIndex={interactive ? 0 : -1}
       className={cn('relative overflow-hidden bg-[#fafafa] outline-none', interactive && 'cursor-crosshair ring-2 ring-ink/80', className)}
-      onClick={interactive ? (e) => { const p = norm(e); if (!p) return; send({ type: 'click', ...p }); if (showClicks) { const id = Date.now(), r = e.currentTarget.getBoundingClientRect(); setClicks((c) => [...c, { id, x: e.clientX - r.left, y: e.clientY - r.top }]); setTimeout(() => setClicks((c) => c.filter((x) => x.id !== id)), 650); } } : undefined}
+      onClick={interactive ? (e) => { const p = norm(e); if (!p) return; send({ type: 'click', ...p }); const id = Date.now(), r = e.currentTarget.getBoundingClientRect(); setClicks((c) => [...c, { id, x: e.clientX - r.left, y: e.clientY - r.top }]); setTimeout(() => setClicks((c) => c.filter((x) => x.id !== id)), 650); } : undefined}
       onMouseMove={interactive ? (e) => { const t = Date.now(), p = norm(e); if (p && t - lastMove.current > 60) { lastMove.current = t; send({ type: 'move', ...p }); } } : undefined}
       onWheel={interactive ? (e) => { const p = norm(e); if (p) send({ type: 'scroll', ...p, dy: e.deltaY }); } : undefined}
     >

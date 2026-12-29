@@ -59,7 +59,6 @@ export function markEntered(cardId: string, login: string, entered = true, answe
   });
 }
 
-let busy = false;
 type Action =
   | { type: 'create_card'; title?: string; task?: string; link?: string; useImages?: boolean; startModel?: string | null }
   | { type: 'start_agent'; card: string; model?: string }
@@ -73,7 +72,6 @@ export function answerQuestion(question: string, from: string, images: string[] 
 }
 
 async function handle(question: string, from: string, images: string[]) {
-  busy = true;
   const typing = setInterval(() => broadcast({ type: 'typing', login: 'board' }), 2500);
   broadcast({ type: 'typing', login: 'board' });
   try {
@@ -121,7 +119,6 @@ Never invent cards, answers or codes. The board itself enforces who may do what.
     addChat({ author: 'board', kind: 'text', text: `Sorry @${from}, I couldn't answer that just now.` });
   } finally {
     clearInterval(typing);
-    busy = false;
   }
 }
 

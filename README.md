@@ -258,7 +258,7 @@ Ideas and votes welcome in [Discussions](https://github.com/isaaclins/taskboard/
 
 ## Credits
 
-- Many of the animated parts (Thinking Orb, Drag to Confirm, Draw Checkbox, Text Scramble, Animated Number) come
+- Many of the animated parts (Thinking Orb, Text Scramble, Animated Number) come
   from [easyUI](https://github.com/Surajmaurya1/easyui) by Suraj Maurya, MIT licensed. See
   [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 - Card agents run in [Aside](https://aside.com).

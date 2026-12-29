@@ -7,27 +7,7 @@ import {
   useState,
 } from "react";
 
-/* =========================================================
-   TYPES & STATES
-========================================================= */
-
-export type ThinkingOrbState =
-  | "working"
-  | "searching"
-  | "solving"
-  | "listening"
-  | "connecting"
-  | "weaving"
-  | "composing"
-  | "breathing"
-  | "shaping";
-
 export interface ThinkingOrbProps {
-  /**
-   * Animation cognitive state preset (default: "working")
-   */
-  state?: ThinkingOrbState;
-
   /**
    * Diameter in pixels (default: 64)
    * e.g., 20-24 for inline AI badges, 64-96 for assistants/avatars, 120+ for hero surfaces
@@ -66,112 +46,14 @@ export interface ThinkingOrbProps {
   "aria-label"?: string;
 }
 
-/* =========================================================
-   STATE TUNING PRESETS
-========================================================= */
-
-interface StateParam {
-  energy: number;
-  turbulence: number;
-  rotation: number;
-  pulse: number;
-  compression: number;
-  wave: number;
-  drift: number;
-  coreGlow: number;
-}
-
-const STATE_CONFIG: Record<ThinkingOrbState, StateParam> = {
-  working: {
-    energy: 0.8,
-    turbulence: 0.2,
-    rotation: 0.35,
-    pulse: 0.7,
-    compression: 1.0,
-    wave: 0.2,
-    drift: 0.12,
-    coreGlow: 0.9,
-  },
-  searching: {
-    energy: 1.15,
-    turbulence: 0.5,
-    rotation: 0.8,
-    pulse: 0.55,
-    compression: 1.02,
-    wave: 0.45,
-    drift: 0.28,
-    coreGlow: 0.75,
-  },
-  solving: {
-    energy: 1.35,
-    turbulence: 0.7,
-    rotation: 0.95,
-    pulse: 0.85,
-    compression: 0.92,
-    wave: 0.65,
-    drift: 0.38,
-    coreGlow: 1.0,
-  },
-  listening: {
-    energy: 0.4,
-    turbulence: 0.08,
-    rotation: 0.12,
-    pulse: 1.2,
-    compression: 1.04,
-    wave: 0.06,
-    drift: 0.03,
-    coreGlow: 0.65,
-  },
-  connecting: {
-    energy: 0.95,
-    turbulence: 0.28,
-    rotation: 1.3,
-    pulse: 0.5,
-    compression: 1.0,
-    wave: 0.3,
-    drift: 0.4,
-    coreGlow: 0.85,
-  },
-  weaving: {
-    energy: 1.1,
-    turbulence: 0.6,
-    rotation: 0.45,
-    pulse: 0.65,
-    compression: 0.88,
-    wave: 0.9,
-    drift: 0.25,
-    coreGlow: 0.8,
-  },
-  composing: {
-    energy: 0.75,
-    turbulence: 0.18,
-    rotation: 0.2,
-    pulse: 0.9,
-    compression: 0.75,
-    wave: 0.35,
-    drift: 0.1,
-    coreGlow: 0.7,
-  },
-  breathing: {
-    energy: 0.25,
-    turbulence: 0.04,
-    rotation: 0.06,
-    pulse: 1.5,
-    compression: 1.1,
-    wave: 0.03,
-    drift: 0.02,
-    coreGlow: 0.5,
-  },
-  shaping: {
-    energy: 0.95,
-    turbulence: 0.42,
-    rotation: 0.5,
-    pulse: 0.7,
-    compression: 0.92,
-    wave: 0.75,
-    drift: 0.25,
-    coreGlow: 0.85,
-  },
+const CONFIG = {
+  energy: 0.75,
+  turbulence: 0.18,
+  rotation: 0.2,
+  pulse: 0.9,
+  compression: 0.75,
+  wave: 0.35,
+  coreGlow: 0.7,
 };
 
 /* =========================================================
@@ -186,7 +68,6 @@ interface Particle {
   size: number;
   phase: number;
   depth: number;
-  ring: number;
 }
 
 function createMinimalParticles(count: number): Particle[] {
@@ -203,7 +84,6 @@ function createMinimalParticles(count: number): Particle[] {
       size: 0.4 + Math.random() * 1.1,
       phase: Math.random() * Math.PI * 2,
       depth: Math.random(),
-      ring: i % 3,
     };
   });
 }
@@ -213,7 +93,6 @@ function createMinimalParticles(count: number): Particle[] {
 ========================================================= */
 
 export function ThinkingOrb({
-  state = "working",
   size = 64,
   speed = 1,
   dark,
@@ -300,7 +179,6 @@ export function ThinkingOrb({
     ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
 
     const center = size / 2;
-    const config = STATE_CONFIG[state] || STATE_CONFIG.working;
     const baseRadius = size * 0.36;
 
     const render = (timestamp: number) => {
@@ -349,56 +227,35 @@ export function ThinkingOrb({
          2. BREATHING DYNAMICS & GLOBAL PRECESSION
       ================================================= */
       const breathing =
-        1 + Math.sin(time * config.pulse * 1.35) * 0.045 * config.energy;
+        1 + Math.sin(time * CONFIG.pulse * 1.35) * 0.045 * CONFIG.energy;
 
-      const rotation = time * config.rotation * 0.65;
+      const rotation = time * CONFIG.rotation * 0.65;
 
       /* =================================================
          3. PARTICLES SPHERICAL ENGINE
       ================================================= */
       for (const particle of particlesRef.current) {
-        let theta =
+        const theta =
           particle.theta +
           rotation * (0.65 + particle.depth * 0.45);
         let phi = particle.phi;
 
         // Harmonic organic displacement
         const waveA = Math.sin(
-          theta * 3 + time * (1.05 + config.energy * 0.8)
+          theta * 3 + time * (1.05 + CONFIG.energy * 0.8)
         );
         const waveB = Math.cos(phi * 3 - time * 0.5);
         const wave = waveA * waveB;
-        const turbulence = wave * config.turbulence * 0.06;
+        const turbulence = wave * CONFIG.turbulence * 0.06;
 
         let r =
           particle.radius *
           breathing *
-          config.compression *
+          CONFIG.compression *
           (1 + turbulence);
 
-        // State-specific minimal deformations
-        if (state === "searching") {
-          r += Math.sin(time * 1.6 + particle.phase) * 0.03;
-          theta += Math.sin(time * 1.2 + particle.phase) * 0.02;
-        } else if (state === "solving") {
-          const converge = Math.sin(time * 2.8 + particle.phase);
-          r += converge * 0.045;
-          phi += converge * 0.02;
-        } else if (state === "listening") {
-          r += Math.sin(time * 0.75 + particle.phase) * 0.012;
-        } else if (state === "connecting") {
-          theta += particle.radius * time * 0.5;
-          phi += Math.sin(time * 1.1 + particle.phase) * 0.03;
-        } else if (state === "weaving") {
-          theta += Math.sin(phi * 6 + time * 1.4) * 0.05;
-          phi += Math.cos(theta * 4 + time * 1.1) * 0.045;
-        } else if (state === "composing") {
-          r *= 0.96;
-          phi += Math.sin(time * 1.4 + particle.phase) * 0.015;
-        } else if (state === "shaping") {
-          const shape = Math.sin(theta * 2 + time * 0.9) * 0.08;
-          r *= 1 + shape;
-        }
+        r *= 0.96;
+        phi += Math.sin(time * 1.4 + particle.phase) * 0.015;
 
         // Spherical to 3D Cartesian coordinates
         let x = Math.sin(phi) * Math.cos(theta) * r;
@@ -408,8 +265,8 @@ export function ThinkingOrb({
         // Subtle laminar stream modulation
         const flow =
           Math.sin(theta * 3 + time) * Math.sin(phi * 2 - time * 0.4);
-        x += flow * config.wave * 0.025;
-        y += Math.cos(theta * 2 - time * 0.8) * config.wave * 0.02;
+        x += flow * CONFIG.wave * 0.025;
+        y += Math.cos(theta * 2 - time * 0.8) * CONFIG.wave * 0.02;
 
         // 3D perspective projection
         const perspective = 1 / (1.22 - z * 0.22);
@@ -428,7 +285,7 @@ export function ThinkingOrb({
         let alpha =
           depthBrightness *
           (0.25 + particle.depth * 0.55) *
-          config.energy;
+          CONFIG.energy;
 
         if (depth < 0.25) {
           alpha *= 0.5;
@@ -436,8 +293,8 @@ export function ThinkingOrb({
         alpha = Math.min(Math.max(alpha, 0.05), 0.95);
 
         // Particle subtle motion trail for active states
-        if (config.energy > 0.8 && pSize > 0.85 && size >= 48) {
-          const trailLen = particle.speed * config.rotation * 2.2;
+        if (CONFIG.energy > 0.8 && pSize > 0.85 && size >= 48) {
+          const trailLen = particle.speed * CONFIG.rotation * 2.2;
           const trailX = screenX - Math.cos(theta) * trailLen;
           const trailY = screenY - Math.sin(theta) * trailLen;
 
@@ -514,7 +371,7 @@ export function ThinkingOrb({
          4. RADIANT OPTICAL NUCLEUS (BREATHING CORE)
       ================================================= */
       const corePulse =
-        1 + Math.sin(time * config.pulse * 1.7) * 0.1 * config.coreGlow;
+        1 + Math.sin(time * CONFIG.pulse * 1.7) * 0.1 * CONFIG.coreGlow;
       const coreRadius = size * 0.046 * corePulse;
 
       const coreBloom = ctx.createRadialGradient(
@@ -620,7 +477,7 @@ export function ThinkingOrb({
       animationRef.current = null;
       lastTimeRef.current = 0;
     };
-  }, [size, speed, isDark, paused, state, particleCount]);
+  }, [size, speed, isDark, paused, particleCount]);
 
   return (
     <span
@@ -635,7 +492,7 @@ export function ThinkingOrb({
         ...style,
       }}
       role="img"
-      aria-label={ariaLabel ?? `${state} orb`}
+      aria-label={ariaLabel ?? "composing orb"}
     >
       <canvas
         ref={canvasRef}

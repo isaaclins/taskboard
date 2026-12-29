@@ -5,7 +5,6 @@ import { config } from './config.ts';
 import { addStep, getCard, updateCard } from './store.ts';
 
 const reading = new Set<string>();
-export const isReading = (id: string) => reading.has(id);
 
 export async function readScreenshots(cardId: string, overwrite = false) {
   const card = getCard(cardId);

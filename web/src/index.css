@@ -82,8 +82,6 @@ mark { background: #fef08a; color: inherit; border-radius: 3px; padding: 0 2px; 
 }
 .mention-glow { animation: mention-glow 1.6s ease-in-out 2; }
 
-@keyframes caret { 50% { opacity: 0; } }
-
 @media (prefers-reduced-motion: reduce) {
   .live-dot, .help-pulse, .mention-glow { animation: none !important; }
 }

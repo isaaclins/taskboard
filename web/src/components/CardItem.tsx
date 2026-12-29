@@ -15,15 +15,14 @@ export function useNow(every = 30000) {
   return now;
 }
 
-export function Shots({ card, height = 54, max = 2, onOpen }: { card: Card; height?: number; max?: number; onOpen?: (i: number) => void }) {
+export function Shots({ card, height = 54, max = 2 }: { card: Card; height?: number; max?: number }) {
   if (!card.screenshots.length) return null;
   const shown = card.screenshots.slice(0, max);
   const more = card.screenshots.length - shown.length;
   return (
     <div className="flex gap-1.5">
-      {shown.map((s, i) => (
-        <div key={s.id} onClick={onOpen ? (e) => { e.stopPropagation(); onOpen(i); } : undefined}
-          className={cn('flex-1 min-w-0 rounded-[9px] border border-line bg-[#fafafa] overflow-hidden', onOpen && 'cursor-zoom-in')} style={{ height }}>
+      {shown.map((s) => (
+        <div key={s.id} className="flex-1 min-w-0 rounded-[9px] border border-line bg-[#fafafa] overflow-hidden" style={{ height }}>
           <img src={s.url} alt="" loading="lazy" draggable={false} className="w-full h-full object-cover object-top" />
         </div>
       ))}
@@ -79,20 +78,6 @@ export function EnteredButton({ card, className }: { card: Card; className?: str
         )}
       </AnimatePresence>
     </motion.button>
-  );
-}
-
-export function AnswerPill({ card, big }: { card: Card; big?: boolean }) {
-  const celebrate = useStore((s) => s.celebrate);
-  const fresh = celebrate?.cardId === card.id && Date.now() - celebrate.at < 4000;
-  return (
-    <div className={cn('flex items-center gap-2 rounded-[12px] bg-ok-bg border border-ok-line', big ? 'p-3 pl-4 rounded-[16px]' : 'py-[7px] pr-[7px] pl-[11px]')}>
-      {/* F: a freshly found answer decodes from scrambled glyphs */}
-      {fresh
-        ? <TextScrambleDecoder text={card.answer || ''} className={cn('flex-1 font-mono font-bold tracking-[.3px] !text-[#065f46]', big ? 'text-[18px]' : 'text-[13.5px]')} />
-        : <span className={cn('flex-1 font-mono font-bold tracking-[.3px] text-[#065f46] truncate', big ? 'text-[18px]' : 'text-[13.5px]')}>{card.answer}</span>}
-      <CopyButton text={card.answer || ''} />
-    </div>
   );
 }
 
